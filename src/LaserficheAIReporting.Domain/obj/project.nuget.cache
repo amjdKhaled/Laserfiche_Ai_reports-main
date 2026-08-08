@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "dgSpecHash": "0ULSBlAc+yE=",
+  "success": true,
+  "projectFilePath": "C:\\Users\\AmjadAlhawaseh\\Laserfiche_Ai_reports-main\\Laserfiche_Ai_reports-main\\src\\LaserficheAIReporting.Domain\\LaserficheAIReporting.Domain.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\AmjadAlhawaseh\\.nuget\\packages\\microsoft.netcore.app.ref\\8.0.20\\microsoft.netcore.app.ref.8.0.20.nupkg.sha512",
+    "C:\\Users\\AmjadAlhawaseh\\.nuget\\packages\\microsoft.windowsdesktop.app.ref\\8.0.20\\microsoft.windowsdesktop.app.ref.8.0.20.nupkg.sha512",
+    "C:\\Users\\AmjadAlhawaseh\\.nuget\\packages\\microsoft.aspnetcore.app.ref\\8.0.20\\microsoft.aspnetcore.app.ref.8.0.20.nupkg.sha512"
+  ],
+  "logs": []
+}

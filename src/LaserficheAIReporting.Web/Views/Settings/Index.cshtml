@@ -1,0 +1,75 @@
+@using LaserficheAIReporting.Infrastructure.Configuration
+@{
+    ViewData["Title"] = "Settings";
+    var repos = ViewBag.Repositories as IReadOnlyList<LaserficheAIReporting.Domain.Models.RepositoryInfo> ?? new List<LaserficheAIReporting.Domain.Models.RepositoryInfo>();
+    var currentRepoId = ViewBag.CurrentRepositoryId as string ?? "";
+    var lfOpts = ViewBag.LaserficheOptions as LaserficheOptions ?? new LaserficheOptions();
+    var aiOpts = ViewBag.AIOptions as AIOptions ?? new AIOptions();
+}
+
+<div class="page-header mb-4">
+    <h1 class="page-title"><i class="bi bi-gear me-2"></i>Settings</h1>
+    <p class="page-subtitle text-muted">Application configuration and repository management</p>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card shadow-sm">
+            <div class="card-header"><strong>Repository</strong></div>
+            <div class="card-body">
+                <form method="post" action="/ReportStudio/SwitchRepository">
+                    <label class="form-label">Active Repository</label>
+                    <div class="d-flex gap-2">
+                        <select name="repositoryId" class="form-select">
+                            @foreach (var r in repos)
+                            {
+                                <option value="@r.Id" @(r.Id == currentRepoId ? "selected" : "")>
+                                    @r.DisplayName (@r.Id)
+                                </option>
+                            }
+                        </select>
+                        <button type="submit" class="btn btn-primary">Switch</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card shadow-sm">
+            <div class="card-header"><strong>Laserfiche Configuration</strong></div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-5">Provider Mode</dt>
+                    <dd class="col-sm-7">
+                        <span class="badge @(lfOpts.UseMockProvider ? "bg-warning text-dark" : "bg-success")">
+                            @(lfOpts.UseMockProvider ? "Mock (Phase 1)" : "Production")
+                        </span>
+                    </dd>
+                    <dt class="col-sm-5">Web Client URL</dt>
+                    <dd class="col-sm-7 text-muted">@(string.IsNullOrEmpty(lfOpts.WebClientBaseUrl) ? "Not configured" : lfOpts.WebClientBaseUrl)</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card shadow-sm">
+            <div class="card-header"><strong>AI Configuration</strong></div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-5">Provider</dt>
+                    <dd class="col-sm-7">
+                        <span class="badge @(aiOpts.Provider == "Mock" ? "bg-warning text-dark" : "bg-success")">
+                            @aiOpts.Provider
+                        </span>
+                    </dd>
+                    <dt class="col-sm-5">Model</dt>
+                    <dd class="col-sm-7 text-muted">@(string.IsNullOrEmpty(aiOpts.Model) ? "Default" : aiOpts.Model)</dd>
+                    <dt class="col-sm-5">Max Tokens</dt>
+                    <dd class="col-sm-7">@aiOpts.MaxTokens</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+</div>

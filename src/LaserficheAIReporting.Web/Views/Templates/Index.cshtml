@@ -1,0 +1,69 @@
+@model IReadOnlyList<LaserficheAIReporting.Domain.Models.ReportTemplate>
+@{
+    ViewData["Title"] = "Report Templates";
+}
+
+<div class="page-header d-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h1 class="page-title"><i class="bi bi-layout-text-window me-2"></i>Report Templates</h1>
+        <p class="page-subtitle text-muted mb-0">Pre-built report starting points</p>
+    </div>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="empty-state text-center py-5">
+        <i class="bi bi-layout-text-window display-1 text-muted"></i>
+        <h4 class="mt-3 text-muted">No templates found</h4>
+        <p class="text-muted">Templates will appear here once created.</p>
+    </div>
+}
+else
+{
+    var byCategory = Model.GroupBy(t => t.Category ?? "General");
+    foreach (var cat in byCategory)
+    {
+        <h5 class="mt-4 mb-3 text-uppercase fw-semibold text-muted small">@cat.Key</h5>
+        <div class="row g-3 mb-3">
+            @foreach (var tpl in cat)
+            {
+                <div class="col-md-6 col-lg-4">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body">
+                            <div class="d-flex align-items-start justify-content-between">
+                                <h5 class="card-title">@tpl.Name</h5>
+                                @if (tpl.IsSystemTemplate)
+                                {
+                                    <span class="badge bg-info text-dark">System</span>
+                                }
+                            </div>
+                            @if (!string.IsNullOrEmpty(tpl.Description))
+                            {
+                                <p class="card-text text-muted small">@tpl.Description</p>
+                            }
+                            <p class="text-muted small mb-0">
+                                <i class="bi bi-table me-1"></i>@tpl.BaseDefinition.TemplateName
+                            </p>
+                        </div>
+                        <div class="card-footer bg-transparent d-flex gap-2">
+                            <form method="post" action="/Templates/UseTemplate/@tpl.Id" class="flex-grow-1">
+                                <button type="submit" class="btn btn-primary btn-sm w-100">
+                                    <i class="bi bi-lightning me-1"></i> Use Template
+                                </button>
+                            </form>
+                            @if (!tpl.IsSystemTemplate)
+                            {
+                                <form method="post" action="/Templates/Delete/@tpl.Id"
+                                      onsubmit="return confirm('Delete this template?')">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+}

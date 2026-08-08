@@ -1,0 +1,168 @@
+@model LaserficheAIReporting.Web.ViewModels.ReportStudioViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<!-- Hero bar -->
+<div class="studio-hero mb-4">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+        <div>
+            <h1 class="page-title mb-1">
+                <i class="bi bi-speedometer2 me-2 text-primary"></i>Report Studio
+            </h1>
+            <p class="mb-0 text-muted">
+                Repository: <strong>@Model.CurrentRepositoryName</strong>
+                <span class="mx-2">·</span>
+                Welcome, <strong>@Model.UserDisplayName</strong>
+            </p>
+        </div>
+        <a href="/ReportBuilder" class="btn btn-primary btn-lg shadow-sm">
+            <i class="bi bi-plus-lg me-2"></i>New Report
+        </a>
+    </div>
+</div>
+
+<!-- Switch repository (dev mode) -->
+@if (Model.IsDevelopmentMode && Model.Repositories.Count > 1)
+{
+    <div class="alert alert-warning d-flex align-items-center gap-3 mb-4 py-2">
+        <i class="bi bi-flask fs-5"></i>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span class="fw-medium">Dev — switch repository:</span>
+            <form method="post" action="/ReportStudio/SwitchRepository" class="d-flex gap-2">
+                <select name="repositoryId" class="form-select form-select-sm" style="width:auto">
+                    @foreach (var r in Model.Repositories)
+                    {
+                        <option value="@r.Id" @(r.Id == Model.CurrentRepositoryId ? "selected" : "")>@r.DisplayName</option>
+                    }
+                </select>
+                <button type="submit" class="btn btn-warning btn-sm">Switch</button>
+            </form>
+        </div>
+    </div>
+}
+
+<!-- Quick action cards -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <a href="/ReportBuilder" class="quick-card card h-100 text-decoration-none shadow-sm">
+            <div class="card-body text-center py-4">
+                <div class="quick-icon bg-primary-subtle rounded-3 mb-3 mx-auto d-flex align-items-center justify-content-center" style="width:56px;height:56px">
+                    <i class="bi bi-tools fs-3 text-primary"></i>
+                </div>
+                <h6 class="card-title mb-1">Manual Builder</h6>
+                <p class="text-muted small mb-0">Select fields, filters, groupings</p>
+            </div>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <a href="/ReportBuilder#ai" class="quick-card card h-100 text-decoration-none shadow-sm">
+            <div class="card-body text-center py-4">
+                <div class="quick-icon bg-success-subtle rounded-3 mb-3 mx-auto d-flex align-items-center justify-content-center" style="width:56px;height:56px">
+                    <i class="bi bi-robot fs-3 text-success"></i>
+                </div>
+                <h6 class="card-title mb-1">AI Builder</h6>
+                <p class="text-muted small mb-0">Describe your report in plain language</p>
+            </div>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <a href="/MyReports" class="quick-card card h-100 text-decoration-none shadow-sm">
+            <div class="card-body text-center py-4">
+                <div class="quick-icon bg-warning-subtle rounded-3 mb-3 mx-auto d-flex align-items-center justify-content-center" style="width:56px;height:56px">
+                    <i class="bi bi-bookmark-star fs-3 text-warning"></i>
+                </div>
+                <h6 class="card-title mb-1">My Reports</h6>
+                <p class="text-muted small mb-0">Run your saved report definitions</p>
+            </div>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <a href="/Catalog" class="quick-card card h-100 text-decoration-none shadow-sm">
+            <div class="card-body text-center py-4">
+                <div class="quick-icon bg-info-subtle rounded-3 mb-3 mx-auto d-flex align-items-center justify-content-center" style="width:56px;height:56px">
+                    <i class="bi bi-table fs-3 text-info"></i>
+                </div>
+                <h6 class="card-title mb-1">Field Catalog</h6>
+                <p class="text-muted small mb-0">Browse templates and field definitions</p>
+            </div>
+        </a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Recent saved reports -->
+    <div class="col-lg-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header d-flex align-items-center justify-content-between">
+                <strong><i class="bi bi-bookmark-star me-2"></i>Recent Saved Reports</strong>
+                <a href="/MyReports" class="btn btn-link btn-sm p-0">View all</a>
+            </div>
+            <div class="card-body p-0">
+                @if (!Model.RecentSavedReports.Any())
+                {
+                    <div class="text-center py-4 text-muted">
+                        <i class="bi bi-bookmark display-6 d-block mb-2"></i>
+                        No saved reports yet
+                    </div>
+                }
+                else
+                {
+                    <ul class="list-group list-group-flush">
+                        @foreach (var r in Model.RecentSavedReports)
+                        {
+                            <li class="list-group-item d-flex align-items-center justify-content-between">
+                                <div>
+                                    <div class="fw-medium">@r.Name</div>
+                                    <small class="text-muted">@r.Definition.TemplateName · Run @r.RunCount times</small>
+                                </div>
+                                <form method="post" action="/MyReports/Run/@r.Id">
+                                    <button type="submit" class="btn btn-sm btn-primary">
+                                        <i class="bi bi-play-fill"></i>
+                                    </button>
+                                </form>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent history -->
+    <div class="col-lg-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header d-flex align-items-center justify-content-between">
+                <strong><i class="bi bi-clock-history me-2"></i>Recent Runs</strong>
+                <a href="/ReportHistory" class="btn btn-link btn-sm p-0">View all</a>
+            </div>
+            <div class="card-body p-0">
+                @if (!Model.RecentHistory.Any())
+                {
+                    <div class="text-center py-4 text-muted">
+                        <i class="bi bi-clock display-6 d-block mb-2"></i>
+                        No runs yet
+                    </div>
+                }
+                else
+                {
+                    <ul class="list-group list-group-flush">
+                        @foreach (var h in Model.RecentHistory)
+                        {
+                            <li class="list-group-item">
+                                <div class="d-flex justify-content-between">
+                                    <span class="fw-medium">@h.ReportName</span>
+                                    <span class="badge @(h.Status == "Success" ? "bg-success" : "bg-danger")">@h.Status</span>
+                                </div>
+                                <small class="text-muted">
+                                    @h.StartedAt.LocalDateTime.ToString("g") ·
+                                    @(h.RecordCount.HasValue ? $"{h.RecordCount.Value:N0} records" : "")
+                                </small>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+    </div>
+</div>

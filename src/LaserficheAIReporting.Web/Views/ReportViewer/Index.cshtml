@@ -1,0 +1,266 @@
+@model LaserficheAIReporting.Web.ViewModels.ReportViewerViewModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Report Viewer";
+    var report = Model.Report;
+    var def = report.Definition;
+    var analytics = report.Analytics;
+}
+
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <div>
+        <h1 class="page-title mb-0">
+            <i class="bi bi-bar-chart-line me-2"></i>@def.Name
+        </h1>
+        <small class="text-muted">
+            @def.TemplateName ·
+            Generated @report.GeneratedAt.LocalDateTime.ToString("g") ·
+            @report.TotalRecords.ToString("N0") records
+            @if (report.ExecutionTime.TotalSeconds > 0.1)
+            {
+                <span> · @report.ExecutionTime.TotalSeconds.ToString("F2")s</span>
+            }
+        </small>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/ReportBuilder" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-pencil me-1"></i>Modify
+        </a>
+        <button id="btnToggleAI" class="btn btn-success btn-sm @(report.HasAIAnalysis ? "" : "btn-outline-success")">
+            <i class="bi bi-robot me-1"></i>AI Analyst
+        </button>
+    </div>
+</div>
+
+<!-- Analytics summary bar -->
+@if (analytics.Sums.Any() || analytics.GroupResults.Any())
+{
+    <div class="row g-3 mb-4">
+        @foreach (var kv in analytics.Sums.Take(4))
+        {
+            <div class="col-sm-6 col-xl-3">
+                <div class="card shadow-sm text-center py-3">
+                    <div class="fs-4 fw-bold text-primary">@kv.Value.ToString("N0")</div>
+                    <div class="text-muted small">Total @kv.Key</div>
+                </div>
+            </div>
+        }
+        @if (!analytics.Sums.Any())
+        {
+            <div class="col-sm-6 col-xl-3">
+                <div class="card shadow-sm text-center py-3">
+                    <div class="fs-4 fw-bold text-primary">@report.TotalRecords.ToString("N0")</div>
+                    <div class="text-muted small">Total Records</div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<div class="row g-0">
+    <!-- Main data table -->
+    <div class="col" id="mainTableCol">
+        <div class="card shadow-sm">
+            <!-- AI executive summary (if available) -->
+            @if (!string.IsNullOrEmpty(report.ExecutiveSummary))
+            {
+                <div class="card-header border-bottom bg-success-subtle">
+                    <div class="d-flex align-items-start gap-2">
+                        <i class="bi bi-robot text-success mt-1"></i>
+                        <div>
+                            <div class="fw-medium text-success-emphasis">AI Executive Summary</div>
+                            <div class="small mt-1">@report.ExecutiveSummary</div>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            @if (report.KeyFindings.Any())
+            {
+                <div class="card-header border-bottom bg-light">
+                    <strong class="small">Key Findings</strong>
+                    <ul class="mb-0 mt-1 small ps-3">
+                        @foreach (var f in report.KeyFindings)
+                        {
+                            <li>@f</li>
+                        }
+                    </ul>
+                </div>
+            }
+
+            <!-- Data table -->
+            <div class="table-responsive">
+                <table class="table table-hover table-sm align-middle mb-0" id="reportTable">
+                    <thead class="table-dark sticky-header">
+                        <tr>
+                            @foreach (var col in report.Columns)
+                            {
+                                <th class="text-nowrap">@col</th>
+                            }
+                            <th class="text-nowrap">Source</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in report.Rows)
+                        {
+                            if (row.IsGroupHeader)
+                            {
+                                <tr class="table-light group-header-row">
+                                    <td colspan="@(report.Columns.Count + 1)" class="fw-semibold py-2">
+                                        <i class="bi bi-chevron-down me-2 text-muted"></i>@row.GroupKey
+                                        <span class="badge bg-secondary ms-2 fw-normal">@row.GroupRowCount records</span>
+                                    </td>
+                                </tr>
+                            }
+                            else
+                            {
+                                <tr>
+                                    @foreach (var col in report.Columns)
+                                    {
+                                        <td>@(row.Values.GetValueOrDefault(col) ?? "-")</td>
+                                    }
+                                    <td>
+                                        @if (!string.IsNullOrEmpty(row.WebClientUrl))
+                                        {
+                                            <a href="@row.WebClientUrl" target="_blank"
+                                               class="btn btn-link btn-sm p-0 text-muted" title="Open in Laserfiche">
+                                                <i class="bi bi-box-arrow-up-right"></i>
+                                            </a>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted small" title="Entry ID: @row.EntryId">
+                                                <i class="bi bi-file-earmark"></i>
+                                            </span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        @if (!report.Rows.Any())
+                        {
+                            <tr>
+                                <td colspan="@(report.Columns.Count + 1)" class="text-center text-muted py-4">
+                                    No records matched the report criteria.
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI Panel (collapsible) -->
+    <div class="col-auto ai-panel-col" id="aiPanelCol" style="display:none">
+        <div class="ai-panel card shadow-sm ms-3 h-100 d-flex flex-column" style="width:360px">
+            <div class="card-header d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-robot text-success"></i>
+                    <strong>AI Analyst</strong>
+                </div>
+                <button id="btnCloseAI" class="btn btn-link btn-sm p-0 text-muted">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+            <div class="ai-messages flex-grow-1 overflow-auto p-3" id="aiMessages">
+                @if (!string.IsNullOrEmpty(report.ExecutiveSummary))
+                {
+                    <div class="ai-message ai-message-assistant">
+                        <div class="ai-msg-bubble">
+                            <strong class="d-block small text-success mb-1"><i class="bi bi-robot me-1"></i>AI Analyst</strong>
+                            @report.ExecutiveSummary
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="ai-message ai-message-assistant">
+                        <div class="ai-msg-bubble">
+                            <strong class="d-block small text-success mb-1"><i class="bi bi-robot me-1"></i>AI Analyst</strong>
+                            Hello! I've analyzed the <strong>@def.Name</strong> report
+                            (@report.TotalRecords.ToString("N0") records). Ask me anything about this data.
+                        </div>
+                    </div>
+                }
+            </div>
+            <div class="ai-input-area border-top p-2">
+                <div class="d-flex gap-2">
+                    <input type="text" id="aiChatInput" class="form-control form-control-sm"
+                           placeholder="Ask about this report…" />
+                    <button id="btnAIChat" class="btn btn-success btn-sm">
+                        <i class="bi bi-send"></i>
+                    </button>
+                </div>
+                <div class="mt-2 d-flex gap-1 flex-wrap">
+                    <button class="btn btn-outline-secondary btn-xs quick-prompt"
+                            data-prompt="What are the key trends in this data?">Trends</button>
+                    <button class="btn btn-outline-secondary btn-xs quick-prompt"
+                            data-prompt="What outliers or anomalies exist in this data?">Outliers</button>
+                    <button class="btn btn-outline-secondary btn-xs quick-prompt"
+                            data-prompt="Summarize the distribution by group.">Distribution</button>
+                    <button class="btn btn-outline-secondary btn-xs quick-prompt"
+                            data-prompt="What actions would you recommend based on this data?">Actions</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Evidence modal -->
+<div class="modal fade" id="evidenceModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-file-earmark-text me-2"></i>Evidence — Source Documents</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="evidenceModalBody">
+                <table class="table table-sm table-hover">
+                    <thead>
+                        <tr>
+                            <th>Document</th>
+                            <th>Folder</th>
+                            <th>Key Fields</th>
+                            <th>Source</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var ev in report.Evidence.Take(50))
+                        {
+                            <tr>
+                                <td class="fw-medium">@ev.DocumentName</td>
+                                <td class="text-muted small">@ev.FolderPath</td>
+                                <td class="small">
+                                    @foreach (var kv in ev.FieldValues.Take(3))
+                                    {
+                                        <div><span class="text-muted">@kv.Key:</span> @kv.Value</div>
+                                    }
+                                </td>
+                                <td>
+                                    @if (!string.IsNullOrEmpty(ev.WebClientUrl))
+                                    {
+                                        <a href="@ev.WebClientUrl" target="_blank" class="btn btn-link btn-sm p-0">
+                                            <i class="bi bi-box-arrow-up-right"></i>
+                                        </a>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    window.REPORT_ID = '@report.Id';
+</script>
+<script src="~/js/report-viewer.js" asp-append-version="true"></script>
+<script src="~/js/ai-analyst.js" asp-append-version="true"></script>
+}

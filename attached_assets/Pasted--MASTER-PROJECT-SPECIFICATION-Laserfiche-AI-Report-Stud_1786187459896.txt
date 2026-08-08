@@ -1,0 +1,2182 @@
+# MASTER PROJECT SPECIFICATION
+
+# Laserfiche AI Report Studio
+
+You are a senior enterprise software architect and senior C#/.NET engineer.
+
+Your task is to design and build a professional enterprise web application called:
+
+**Laserfiche AI Report Studio**
+
+This application will integrate with an existing **Laserfiche On-Premises** environment and provide intelligent report generation, natural-language report creation, report analysis, evidence-based AI insights, metadata reporting, and historical activity reporting.
+
+This is NOT a generic dashboard project.
+
+This is NOT a Laserfiche replacement.
+
+This is NOT a document-management application.
+
+This is a dedicated **AI-powered reporting and analysis platform for Laserfiche**.
+
+Before writing large amounts of code, carefully design the architecture and follow every requirement below.
+
+---
+
+# 1. CORE TECHNOLOGY REQUIREMENT
+
+The backend MUST be written in:
+
+* C#
+* ASP.NET Core
+* .NET 8
+* Target Framework: `net8.0`
+
+The development machine already contains:
+
+* .NET SDK 8.0.x
+* ASP.NET Core 8 Runtime
+
+Do NOT upgrade the project to:
+
+* .NET 9
+* .NET 10
+* Preview .NET versions
+
+Do NOT require installation of another .NET SDK.
+
+The final application must be capable of being published for:
+
+`win-x64`
+
+and should support self-contained deployment later.
+
+The application will eventually be hosted on:
+
+**Windows + IIS**
+
+Design accordingly.
+
+---
+
+# 2. CRITICAL SAFETY REQUIREMENT
+
+The application MUST NEVER directly connect to the Laserfiche Repository SQL database.
+
+This requirement is NON-NEGOTIABLE.
+
+Do NOT:
+
+* Read directly from the Laserfiche Repository SQL database.
+* Write to the Laserfiche Repository SQL database.
+* Query internal Laserfiche repository tables.
+* Reverse engineer Laserfiche repository tables.
+* Create SQL queries against Laserfiche internal database structures.
+* INSERT into Laserfiche databases.
+* UPDATE Laserfiche databases.
+* DELETE from Laserfiche databases.
+* ALTER Laserfiche databases.
+* CREATE objects inside Laserfiche databases.
+* Run migrations against Laserfiche databases.
+* Execute stored procedures against Laserfiche databases.
+* Give the AI database credentials.
+* Give the AI SQL execution capability against Laserfiche.
+
+There must be ZERO direct dependency on the Laserfiche Repository database schema.
+
+The application must continue to function without knowing any Laserfiche Repository SQL table names.
+
+---
+
+# 3. LASERFICHE MUST BE READ-ONLY
+
+This application is a reporting application.
+
+It must treat Laserfiche as a READ-ONLY data source.
+
+The application MUST NOT modify:
+
+* Documents
+* Electronic files
+* Pages
+* Folders
+* Metadata
+* Fields
+* Templates
+* Tags
+* Security
+* Users
+* Repository settings
+* Document names
+* Folder names
+* Version information
+* Annotations
+* Links
+* Workflow data
+
+Do NOT implement features such as:
+
+* Update Metadata
+* Delete Document
+* Create Document
+* Move Document
+* Rename Document
+* Create Folder
+* Delete Folder
+* Upload Document
+* Replace Document
+* Assign Template
+* Change Fields
+
+The Laserfiche integration layer must expose only operations required for reporting.
+
+---
+
+# 4. LASERFICHE DATA SOURCES
+
+Use two conceptual Laserfiche data sources.
+
+## Source A — Laserfiche Repository API V2
+
+This is the PRIMARY source for current repository information.
+
+It will eventually be used to retrieve things such as:
+
+* Repository information
+* Documents
+* Folders
+* Entry information
+* Templates
+* Template definitions
+* Fields
+* Field definitions
+* Metadata values
+* Dates
+* Paths
+* Search results
+* Document identifiers
+* Web Client links
+
+IMPORTANT:
+
+Do NOT invent Laserfiche API endpoints.
+
+Do NOT invent authentication mechanisms.
+
+Do NOT invent Laserfiche SDK methods.
+
+If an exact API endpoint is not known, create an interface and Mock implementation.
+
+For example:
+
+```csharp
+public interface ILaserficheRepositoryProvider
+{
+    Task<IReadOnlyList<RepositoryInfo>> GetRepositoriesAsync();
+    Task<IReadOnlyList<TemplateDefinition>> GetTemplatesAsync(string repositoryId);
+    Task<IReadOnlyList<FieldDefinition>> GetTemplateFieldsAsync(
+        string repositoryId,
+        string templateId);
+
+    Task<ReportDataResult> ExecuteReadOnlyQueryAsync(
+        string repositoryId,
+        ReportDefinition definition);
+}
+```
+
+Real implementation can be completed after actual Laserfiche API information is provided.
+
+Do not fabricate implementation details.
+
+---
+
+# 5. AUDIT TRAIL
+
+The second data source is Laserfiche Audit Trail / Audit reporting information.
+
+Audit data should be conceptually used for historical activities such as:
+
+* Document views
+* Modifications
+* Exports
+* Downloads
+* Deletions
+* User activities
+* Repository activities
+* Historical events
+* Access history
+* Relevant auditable operations
+
+Do NOT assume that Audit Trail is a replacement for Repository API.
+
+Use:
+
+Repository API = Current State
+
+Audit Trail = Historical Activity
+
+Example:
+
+Repository API can answer:
+
+"What is the current expiration date of this contract?"
+
+Audit data can help answer:
+
+"How many times was this document accessed or modified?"
+
+Create:
+
+```csharp
+public interface ILaserficheAuditProvider
+{
+    Task<AuditQueryResult> QueryEventsAsync(
+        AuditQueryDefinition query,
+        CancellationToken cancellationToken = default);
+}
+```
+
+Initially implement:
+
+`MockLaserficheAuditProvider`
+
+Do NOT invent unsupported Audit Trail API endpoints.
+
+Keep the integration replaceable.
+
+---
+
+# 6. APPLICATION DATABASE
+
+The application MAY have its own database.
+
+This database belongs ONLY to AI Report Studio.
+
+Suggested name:
+
+`LaserficheAIReporting`
+
+This is completely separate from Laserfiche.
+
+The application may use its database to store:
+
+* Application configuration
+* Saved report definitions
+* Report templates
+* Report execution history
+* Report schedules
+* AI conversations
+* AI messages
+* AI insights
+* Generated report information
+* Data catalog cache
+* User preferences
+* Application settings
+* Audit/reporting cache when appropriate
+
+This database can use Entity Framework Core.
+
+EF Core migrations may be used ONLY against the application's database.
+
+Never against a Laserfiche database.
+
+---
+
+# 7. APPLICATION ARCHITECTURE
+
+Use clean separation of concerns.
+
+Recommended structure:
+
+```text
+LaserficheAIReporting.sln
+
+src/
+
+    LaserficheAIReporting.Web
+        ASP.NET Core Web Application
+
+    LaserficheAIReporting.Application
+        Use cases
+        Services
+        Interfaces
+        Validation
+
+    LaserficheAIReporting.Domain
+        Domain models
+        Report models
+        Business rules
+
+    LaserficheAIReporting.Infrastructure
+        Application database
+        Persistence
+        Caching
+        Configuration
+
+    LaserficheAIReporting.Laserfiche
+        Repository API integration
+        Audit integration
+        Authentication integration
+        Repository context
+
+    LaserficheAIReporting.Reporting
+        Report engine
+        Filters
+        Grouping
+        Sorting
+        Calculations
+        Export abstractions
+
+    LaserficheAIReporting.AI
+        AI provider abstraction
+        Report builder
+        Analyst
+        Summaries
+        AI tools
+```
+
+Do not over-engineer unnecessarily, but keep Laserfiche, AI, reporting, and persistence separated.
+
+---
+
+# 8. USER EXPERIENCE
+
+The application must NOT look like a typical KPI dashboard.
+
+Do NOT create a home page consisting mainly of:
+
+* KPI cards
+* Pie charts
+* Generic charts
+* Statistics tiles
+
+The product should look like an enterprise **Report Studio**.
+
+Primary navigation:
+
+* Report Studio
+* New Report
+* My Reports
+* Report Templates
+* AI Analyst
+* Scheduled Reports
+* Report History
+* Laserfiche Catalog
+* Settings
+
+The main page should focus on:
+
+**Creating a report**
+
+not monitoring a dashboard.
+
+---
+
+# 9. MAIN REPORT STUDIO
+
+Design a professional landing experience similar to:
+
+```text
+---------------------------------------------------------
+
+LASERFICHE AI REPORT STUDIO
+
+Current Repository:
+TestEmployee
+
+Create a report from your Laserfiche data.
+
+What report would you like to create?
+
+┌───────────────────────────────────────────────────────┐
+│ Analyze contracts expiring during the next 90 days  │
+│ and group them by department.                        │
+└───────────────────────────────────────────────────────┘
+
+              [ Create with AI ]
+
+                     OR
+
+              [ Build Manually ]
+
+---------------------------------------------------------
+
+Recent Reports
+
+Contract Expiration Analysis
+Monthly Document Activity
+Department Processing Report
+
+---------------------------------------------------------
+```
+
+The repository should be clearly visible but should normally come automatically from Laserfiche context.
+
+---
+
+# 10. SINGLE LOGIN EXPERIENCE
+
+This is a CRITICAL UX requirement.
+
+The user should log into Laserfiche Web Client once.
+
+When the user opens:
+
+**AI Reports**
+
+from Laserfiche Web Client, the user should NOT normally be presented with another username/password login screen.
+
+Desired experience:
+
+```text
+User
+  |
+  v
+Laserfiche Web
+  |
+  | Login once
+  v
+Repository
+  |
+  | Click "AI Reports"
+  v
+AI Report Studio
+```
+
+Do NOT implement insecure fake SSO.
+
+Do NOT:
+
+* Put username in URL as authentication.
+* Put password in URL.
+* Put Laserfiche token in URL.
+* Store Laserfiche password in browser LocalStorage.
+* Store credentials in JavaScript.
+* Copy cookies manually without understanding their security model.
+* Invent a Laserfiche SSO mechanism.
+
+Create an authentication abstraction:
+
+```csharp
+public interface ILaserficheAuthenticationService
+{
+    Task<LaserficheUserContext?> GetCurrentUserAsync(
+        HttpContext context,
+        CancellationToken cancellationToken = default);
+}
+```
+
+For Phase 1 create a Mock authentication implementation.
+
+Real Laserfiche SSO/authentication will be implemented after the actual environment authentication configuration is confirmed.
+
+The architecture MUST support replacing Mock authentication with real authentication without redesigning the application.
+
+---
+
+# 11. REPOSITORY CONTEXT
+
+This is another CRITICAL requirement.
+
+The reporting application must know which Laserfiche repository the user came from.
+
+Example:
+
+The user opens:
+
+`TestEmployee`
+
+in Laserfiche Web.
+
+Then clicks:
+
+**AI Reports**
+
+AI Report Studio should automatically use:
+
+`TestEmployee`
+
+as the current repository.
+
+If the user enters from:
+
+`NewEmployeeTest`
+
+then AI Report Studio should automatically operate against:
+
+`NewEmployeeTest`.
+
+Desired architecture:
+
+```text
+Laserfiche Web
+       |
+       v
+Authenticated User
+       |
+       v
+Current Repository
+       |
+       v
+AI Report Studio
+       |
+       v
+Repository Context
+       |
+       v
+Repository API
+```
+
+Create:
+
+```csharp
+public interface IRepositoryContextAccessor
+{
+    string? GetCurrentRepositoryId();
+}
+```
+
+Repository context is NOT authentication.
+
+Never trust a repository ID from the browser as authorization.
+
+Always validate repository access server-side.
+
+---
+
+# 12. USER PERMISSIONS
+
+The reporting application must NEVER be used to bypass Laserfiche permissions.
+
+Example:
+
+If a user can access:
+
+Finance
+Contracts
+
+but cannot access:
+
+HR
+Confidential
+
+AI Report Studio must not expose HR or Confidential documents.
+
+The AI must not be able to bypass this.
+
+Desired architecture:
+
+```text
+Authenticated User
+        |
+        v
+Authorization
+        |
+        v
+Laserfiche Data Access
+        |
+        v
+Allowed Data
+        |
+        v
+Report Engine
+        |
+        v
+AI
+```
+
+NOT:
+
+```text
+AI
+ |
+ v
+Everything in Laserfiche
+```
+
+AI should only receive data already authorized for the current user.
+
+---
+
+# 13. DYNAMIC LASERFICHE DATA CATALOG
+
+Do NOT hard-code Laserfiche templates.
+
+Do NOT hard-code fields.
+
+Every customer may have different metadata.
+
+Create a dynamic Data Catalog.
+
+Example:
+
+```text
+Repository
+   |
+   +-- Contract
+   |      |
+   |      +-- Contract Number
+   |      +-- Vendor
+   |      +-- Contract Value
+   |      +-- Department
+   |      +-- Expiration Date
+   |      +-- Status
+   |
+   +-- Training Request
+          |
+          +-- Employee
+          +-- Department
+          +-- Course
+          +-- Request Date
+          +-- Status
+```
+
+Create domain models similar to:
+
+```csharp
+public sealed class TemplateDefinition
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    public IReadOnlyList<FieldDefinition> Fields { get; init; }
+        = Array.Empty<FieldDefinition>();
+}
+```
+
+And:
+
+```csharp
+public sealed class FieldDefinition
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    public FieldDataType DataType { get; init; }
+    public bool IsMultiValue { get; init; }
+}
+```
+
+Support conceptual types:
+
+* Text
+* Number
+* Decimal
+* Date
+* DateTime
+* Boolean
+* List
+* MultiValue
+* User
+* Unknown
+
+---
+
+# 14. MANUAL REPORT BUILDER
+
+Build a professional report builder.
+
+Flow:
+
+```text
+Repository
+    ↓
+Template
+    ↓
+Fields
+    ↓
+Filters
+    ↓
+Grouping
+    ↓
+Sorting
+    ↓
+Calculations
+    ↓
+Preview
+    ↓
+Generate
+```
+
+Example UI:
+
+```text
+Report Name
+[ Contract Expiration Report ]
+
+Template
+[ Contract ]
+
+Fields
+
+[x] Contract Number
+[x] Vendor
+[x] Contract Value
+[x] Department
+[x] Expiration Date
+[x] Status
+
+Filters
+
+Status
+[ Equals ] [ Active ]
+
+Expiration Date
+[ Next ] [ 90 ] [ Days ]
+
+Group By
+[ Department ]
+
+Sort By
+[ Contract Value ] [ Descending ]
+
+[ Preview ]
+
+[ Generate Report ]
+```
+
+---
+
+# 15. DYNAMIC FILTER ENGINE
+
+Filters must depend on field type.
+
+Text:
+
+* Equals
+* Not Equals
+* Contains
+* Starts With
+* Ends With
+* Is Empty
+* Is Not Empty
+
+Numbers:
+
+* Equals
+* Not Equals
+* Greater Than
+* Greater Than Or Equal
+* Less Than
+* Less Than Or Equal
+* Between
+
+Dates:
+
+* Equals
+* Before
+* After
+* Between
+* Today
+* This Week
+* This Month
+* This Year
+* Last X Days
+* Next X Days
+
+Lists:
+
+* Equals
+* Not Equals
+* In
+* Not In
+
+The report engine must validate filter operators against field data types.
+
+---
+
+# 16. REPORT DEFINITION
+
+Reports must be represented as structured data.
+
+Create a strong domain model:
+
+```csharp
+public sealed class ReportDefinition
+{
+    public Guid Id { get; init; }
+
+    public string Name { get; set; } = "";
+
+    public string RepositoryId { get; set; } = "";
+
+    public string? TemplateId { get; set; }
+
+    public List<ReportFieldSelection> Fields { get; set; } = [];
+
+    public List<ReportFilter> Filters { get; set; } = [];
+
+    public List<ReportGrouping> Groupings { get; set; } = [];
+
+    public List<ReportSort> Sorting { get; set; } = [];
+
+    public List<ReportCalculation> Calculations { get; set; } = [];
+}
+```
+
+The UI, AI, Report Engine and exports should all use the same ReportDefinition concept.
+
+---
+
+# 17. AI REPORT BUILDER
+
+The user should be able to type:
+
+"Create a report showing active contracts that expire during the next 90 days, grouped by department and sorted by contract value."
+
+The AI must NOT generate SQL.
+
+The AI must convert natural language into:
+
+`ReportDefinition`
+
+Example:
+
+```json
+{
+  "template": "Contract",
+  "fields": [
+    "Contract Number",
+    "Vendor",
+    "Contract Value",
+    "Department",
+    "Expiration Date"
+  ],
+  "filters": [
+    {
+      "field": "Status",
+      "operator": "Equals",
+      "value": "Active"
+    },
+    {
+      "field": "Expiration Date",
+      "operator": "NextDays",
+      "value": 90
+    }
+  ],
+  "groupBy": [
+    "Department"
+  ],
+  "sort": [
+    {
+      "field": "Contract Value",
+      "direction": "Descending"
+    }
+  ]
+}
+```
+
+Then:
+
+```text
+Natural Language
+        |
+        v
+AI
+        |
+        v
+ReportDefinition
+        |
+        v
+Schema Validation
+        |
+        v
+Authorization
+        |
+        v
+Report Engine
+        |
+        v
+Laserfiche Read-Only Data
+```
+
+The backend MUST validate every AI-generated ReportDefinition.
+
+Never trust AI output directly.
+
+---
+
+# 18. AI MUST NOT HAVE DIRECT LASERFICHE ACCESS
+
+This is mandatory.
+
+Do NOT give the LLM:
+
+* Laserfiche credentials
+* Access tokens
+* Repository API credentials
+* Raw HTTP access
+* Database credentials
+* SQL execution
+* Arbitrary API execution
+
+Instead expose controlled application tools such as:
+
+```text
+GetCurrentRepository()
+
+GetAvailableTemplates()
+
+GetTemplateFields()
+
+SearchAuthorizedDocuments()
+
+GetAuthorizedDocumentMetadata()
+
+GetAuditEvents()
+
+CalculateReportMetrics()
+
+ComparePeriods()
+
+GetReportEvidence()
+```
+
+The backend performs the operation.
+
+The AI receives only the result.
+
+---
+
+# 19. DETERMINISTIC ANALYTICS ENGINE
+
+Do NOT ask the LLM to calculate business statistics.
+
+Create an Analytics Engine in C#.
+
+It should calculate:
+
+* Count
+* Sum
+* Average
+* Minimum
+* Maximum
+* Percentage
+* Ranking
+* Distribution
+* Group totals
+* Period comparisons
+* Month-over-month change
+* Year-over-year change
+* Date differences
+* Duration statistics
+* Trend values
+* Outlier candidates
+
+Then provide calculated metrics to AI.
+
+Architecture:
+
+```text
+Report Data
+    |
+    v
+C# Analytics Engine
+    |
+    +-- Metrics
+    +-- Comparisons
+    +-- Trends
+    +-- Evidence
+    |
+    v
+AI
+    |
+    v
+Natural Language Explanation
+```
+
+AI explains numbers.
+
+C# calculates numbers.
+
+---
+
+# 20. EVIDENCE-BASED AI
+
+This is a key product feature.
+
+AI must not make unsupported claims.
+
+Every important AI finding should be traceable to actual report data.
+
+Example:
+
+```text
+AI Finding
+
+37 contracts expire during the next 90 days.
+
+11 of them have a value greater than 1,000,000.
+
+[ View Evidence ]
+```
+
+Clicking:
+
+`View Evidence`
+
+should show:
+
+```text
+Contract     Vendor       Value        Expiration
+
+CON-1023     Vendor A     2,400,000    20/09/2026
+CON-1055     Vendor B     1,800,000    03/10/2026
+...
+```
+
+Where possible provide:
+
+`Open in Laserfiche`
+
+for each document.
+
+The AI should never invent document IDs, values, users, dates, statistics, or links.
+
+---
+
+# 21. REPORT VIEWER
+
+Generated reports should look like professional reports.
+
+NOT dashboards.
+
+Example:
+
+```text
+================================================
+
+CONTRACT EXPIRATION ANALYSIS
+
+Repository: TestEmployee
+
+Period:
+August - November 2026
+
+Generated:
+08 August 2026
+
+================================================
+
+EXECUTIVE SUMMARY
+
+...
+
+KEY FINDINGS
+
+...
+
+REPORT DATA
+
+...
+
+ANALYSIS
+
+...
+
+AI INSIGHTS
+
+...
+
+RECOMMENDATIONS
+
+...
+
+DATA SCOPE
+
+...
+
+================================================
+```
+
+Reports may contain charts where useful.
+
+But charts should support the report.
+
+They should not dominate the application.
+
+---
+
+# 22. REPORT + AI SPLIT VIEW
+
+Create a professional split view:
+
+```text
+---------------------------------------------------------
+
+REPORT                         | AI ANALYST
+                               |
+Contract Expiration            | Ask about this report...
+                               |
+Executive Summary              |
+                               | User:
+Key Findings                   | Why are Finance contracts
+                               | higher?
+Report Data                    |
+                               | AI:
+Analysis                       | Based on the current report...
+                               |
+                               |
+---------------------------------------------------------
+```
+
+The AI panel must be collapsible.
+
+---
+
+# 23. REPORT CONVERSATION
+
+Allow conversational modification of reports.
+
+Example:
+
+User:
+
+"Only show Finance."
+
+AI updates the ReportDefinition.
+
+User:
+
+"Exclude contracts under 500,000."
+
+Update ReportDefinition.
+
+User:
+
+"Compare this month with last month."
+
+Update report configuration.
+
+User:
+
+"Add this comparison to the report."
+
+Regenerate.
+
+The AI should edit structured report configuration.
+
+Not SQL.
+
+---
+
+# 24. AI ANALYST
+
+AI Analyst should support questions such as:
+
+* What changed?
+* Why is this group higher?
+* Which department has the most records?
+* What is unusual?
+* Compare two periods.
+* Show the records supporting this conclusion.
+* Summarize this report.
+* What should management review?
+* Which documents should be investigated?
+
+Answers must be grounded in actual report data.
+
+If data is insufficient, say:
+
+"The current report does not contain enough data to answer this question."
+
+Do not hallucinate.
+
+---
+
+# 25. EXECUTIVE SUMMARY
+
+Allow AI-generated executive summaries.
+
+Suggested sections:
+
+* Executive Summary
+* Key Findings
+* Significant Changes
+* Potential Issues
+* Trends
+* Recommendations
+* Data Scope
+
+Clearly separate:
+
+FACTS
+
+from:
+
+AI RECOMMENDATIONS
+
+Recommendations are not facts.
+
+---
+
+# 26. AUDIT REPORTS
+
+Provide report concepts based on Audit Trail data.
+
+Examples:
+
+Document Activity Report
+
+User Activity Report
+
+Document Access Report
+
+Modification Activity Report
+
+Export Activity Report
+
+Deleted Document Activity Report
+
+Repository Activity Report
+
+Historical Document Activity
+
+Example user request:
+
+"Show the most frequently accessed documents during the last 30 days."
+
+Another:
+
+"Show documents modified more than five times this month."
+
+Another:
+
+"Compare document activity between departments."
+
+Audit integration must remain READ ONLY.
+
+---
+
+# 27. COMBINED REPORTS
+
+The architecture should eventually support reports combining:
+
+Repository API current data
+
+*
+
+Audit historical data.
+
+Example:
+
+"Show contracts expiring within 90 days that were modified more than five times during the last month."
+
+Concept:
+
+```text
+Repository API
+      |
+      | Expiration Date
+      |
+      +------------------+
+                         |
+                         v
+                    Report Engine
+                         ^
+                         |
+      +------------------+
+      |
+Audit Trail
+      |
+      | Modification Events
+```
+
+Do not implement complex joins prematurely.
+
+Design for them.
+
+---
+
+# 28. OPEN IN LASERFICHE
+
+Where report results correspond to real Laserfiche entries, provide:
+
+`Open in Laserfiche`
+
+The link should open the actual entry in Laserfiche Web Client.
+
+Do not duplicate the document.
+
+Do not download it automatically.
+
+Do not expose credentials.
+
+Do not invent Web Client URL formats if not known.
+
+Create a link builder abstraction:
+
+```csharp
+public interface ILaserficheWebLinkBuilder
+{
+    string? BuildEntryUrl(
+        string repositoryId,
+        string entryId);
+}
+```
+
+---
+
+# 29. SAVED REPORTS
+
+Users should be able to save report definitions.
+
+Store in OUR database:
+
+* Name
+* Description
+* Repository
+* Template
+* Fields
+* Filters
+* Grouping
+* Sorting
+* Calculations
+* Layout
+* Created by
+* Created date
+* Modified date
+
+Saving a report does NOT modify Laserfiche.
+
+---
+
+# 30. REPORT TEMPLATES
+
+Support reusable report templates.
+
+Examples:
+
+* Contract Expiration
+* Document Activity
+* User Activity
+* Metadata Report
+* Department Report
+* Historical Activity
+* Monthly Management Report
+* Custom Report
+
+Do NOT hard-code template field names.
+
+A report template should be configurable/mappable to available Laserfiche metadata.
+
+---
+
+# 31. REPORT HISTORY
+
+Store execution history in OUR database.
+
+Include:
+
+* Report
+* User
+* Repository
+* Started
+* Completed
+* Parameters
+* Number of records
+* Success/failure
+* Error summary
+* AI analysis status
+
+Never store this in Laserfiche's database.
+
+---
+
+# 32. SCHEDULED REPORTS
+
+Prepare architecture for scheduled reports.
+
+Do not make scheduling the priority of Phase 1.
+
+Eventually support:
+
+* Daily
+* Weekly
+* Monthly
+* Custom schedules
+* Previous period
+* Current period
+* PDF output
+* Excel output
+* AI summary
+
+Scheduling should be modular.
+
+---
+
+# 33. EXPORT ENGINE
+
+Create:
+
+```csharp
+public interface IReportExporter
+{
+    Task<ExportResult> ExportAsync(
+        GeneratedReport report,
+        CancellationToken cancellationToken = default);
+}
+```
+
+Prepare for:
+
+* PDF
+* Excel
+* CSV
+* Word
+
+Do not implement low-quality fake exports.
+
+Exports should eventually match the professional report viewer.
+
+---
+
+# 34. AI PROVIDER ABSTRACTION
+
+Do NOT tightly couple AI functionality to one provider.
+
+Create:
+
+```csharp
+public interface IAIProvider
+{
+    Task<AIResponse> GenerateAsync(
+        AIRequest request,
+        CancellationToken cancellationToken = default);
+}
+```
+
+Architecture should eventually support:
+
+* OpenAI-compatible API
+* Azure OpenAI
+* Local LLM
+* Ollama
+* Other providers
+
+Do not require a real AI key for initial development.
+
+Create:
+
+`MockAIProvider`
+
+for Phase 1.
+
+---
+
+# 35. SECURITY
+
+Apply secure enterprise practices.
+
+Do not expose secrets.
+
+Use:
+
+* Configuration
+* Environment variables
+* ASP.NET Core secret management during development where appropriate
+
+Never commit:
+
+* Passwords
+* API keys
+* Tokens
+* Production connection strings
+
+Protect against:
+
+* XSS
+* CSRF where applicable
+* Injection
+* Broken authorization
+* Insecure direct object references
+* Unsafe AI tool calls
+* Excessive data exposure
+
+Validate all input server-side.
+
+---
+
+# 36. LOGGING
+
+Implement structured logging.
+
+Log:
+
+* Application startup
+* Repository context resolution
+* Report generation
+* AI operations
+* Laserfiche API errors
+* Audit integration errors
+* Export errors
+* Authentication failures
+* Authorization failures
+
+Do NOT log:
+
+* Passwords
+* Tokens
+* Authentication cookies
+* AI API keys
+* Sensitive document content unnecessarily
+
+---
+
+# 37. ERROR HANDLING
+
+Provide professional error handling.
+
+Examples:
+
+"Unable to connect to Laserfiche."
+
+"Repository context could not be determined."
+
+"You do not have permission to access this data."
+
+"The selected template no longer exists."
+
+"The selected field no longer exists."
+
+"AI analysis is temporarily unavailable."
+
+"Audit data is unavailable."
+
+"Report generation failed."
+
+Do not display stack traces to normal users.
+
+---
+
+# 38. MOCK LASERFICHE ENVIRONMENT
+
+The development environment may not be able to access the real on-premises Laserfiche server.
+
+Therefore Phase 1 MUST work completely without Laserfiche.
+
+Create:
+
+```csharp
+ILaserficheRepositoryProvider
+```
+
+with:
+
+```text
+MockLaserficheRepositoryProvider
+RealLaserficheRepositoryProvider
+```
+
+Create:
+
+```csharp
+ILaserficheAuditProvider
+```
+
+with:
+
+```text
+MockLaserficheAuditProvider
+RealLaserficheAuditProvider
+```
+
+Create realistic repositories:
+
+* TestEmployee
+* NewEmployeeTest
+* NewLFWorkflow
+* LFNewRepoWF
+
+Create realistic templates:
+
+* Contract
+* Training Request
+* Purchase Request
+* Correspondence
+
+Create realistic metadata and document records.
+
+The UI should behave exactly as if connected to Laserfiche.
+
+Later we replace the Mock provider.
+
+---
+
+# 39. REPOSITORY CONTEXT IN MOCK MODE
+
+Allow development simulation.
+
+Example:
+
+```text
+Development Repository:
+[TestEmployee ▼]
+```
+
+ONLY in development/mock mode.
+
+In production this selector should disappear when repository context is provided by Laserfiche.
+
+Clearly separate development behavior from production behavior.
+
+---
+
+# 40. UI DESIGN
+
+The interface must look polished and enterprise-grade.
+
+Avoid:
+
+* Huge empty white areas
+* Excessive cards
+* Generic bootstrap appearance
+* Cartoon styling
+* Neon colors
+* Excessive gradients
+* Oversized rounded corners
+* Dashboard-like KPI tiles everywhere
+
+Prefer:
+
+* Side navigation
+* Structured workspace
+* Professional tables
+* Split panes
+* Report-paper style viewer
+* Clear typography
+* Subtle borders
+* Compact enterprise spacing
+* Strong information hierarchy
+* Responsive layout
+
+The product should visually communicate:
+
+Document Intelligence
+
+Reporting
+
+Enterprise Software
+
+AI Analysis
+
+---
+
+# 41. FRONTEND APPROACH
+
+Prefer keeping the stack manageable.
+
+The backend MUST remain C# / ASP.NET Core 8.
+
+For Phase 1, prefer a frontend architecture that integrates cleanly with ASP.NET Core and does not unnecessarily complicate IIS deployment.
+
+Possible options:
+
+* ASP.NET Core MVC / Razor
+* Razor Pages
+* Blazor if justified
+* React only if there is a strong architectural reason
+
+Do NOT introduce Node.js complexity merely because it is fashionable.
+
+Choose the simplest professional architecture suitable for:
+
+* Report Builder
+* Dynamic filters
+* Report Viewer
+* AI chat panel
+* Tables
+* Interactive configuration
+
+Explain the frontend choice before implementing it.
+
+---
+
+# 42. IIS DEPLOYMENT
+
+The application will eventually run on Windows IIS.
+
+Design configuration for something conceptually similar to:
+
+```text
+IIS
+
+/laserfiche
+    Laserfiche Web Client
+
+/LFRepositoryAPI
+    Laserfiche Repository API
+
+/LFReports
+    Laserfiche AI Report Studio
+```
+
+Do NOT modify existing Laserfiche IIS applications automatically.
+
+Do NOT modify IIS automatically during development.
+
+Provide deployment documentation later.
+
+---
+
+# 43. PORTABILITY
+
+The project is initially developed on one Windows machine and will later be moved to another Windows machine.
+
+Therefore:
+
+* Do not hard-code machine names.
+* Do not hard-code localhost everywhere.
+* Do not hard-code absolute Windows paths.
+* Do not hard-code Laserfiche server names.
+* Do not hard-code repository IDs.
+* Do not hard-code IIS paths.
+* Do not hard-code secrets.
+
+Use configuration.
+
+The final project should support:
+
+```text
+dotnet publish
+```
+
+and later:
+
+```text
+win-x64
+self-contained
+```
+
+deployment.
+
+---
+
+# 44. CONFIGURATION MODEL
+
+Prepare configuration similar to:
+
+```json
+{
+  "Laserfiche": {
+    "ApiBaseUrl": "",
+    "WebClientBaseUrl": "",
+    "AuthenticationMode": "",
+    "UseMockProvider": true
+  },
+
+  "Audit": {
+    "Enabled": false,
+    "Provider": "Mock"
+  },
+
+  "AI": {
+    "Provider": "Mock",
+    "Model": ""
+  },
+
+  "Application": {
+    "Environment": "Development"
+  }
+}
+```
+
+Do not put real secrets in this file.
+
+---
+
+# 45. IMPORTANT RULE ABOUT UNKNOWN LASERFICHE DETAILS
+
+Whenever you do not know an exact Laserfiche technical implementation detail:
+
+STOP.
+
+Do NOT guess.
+
+Do NOT fabricate.
+
+Do NOT invent.
+
+Create an abstraction/interface and add a TODO explaining what real Laserfiche information is required.
+
+Examples:
+
+GOOD:
+
+```csharp
+// TODO:
+// Implement after confirming the authentication mechanism
+// configured on the target Laserfiche environment.
+```
+
+BAD:
+
+Inventing a fake endpoint.
+
+BAD:
+
+Inventing a Laserfiche cookie.
+
+BAD:
+
+Inventing a database table.
+
+BAD:
+
+Assuming a token can be copied from Web Client.
+
+BAD:
+
+Assuming an SDK method exists.
+
+Architecture correctness is more important than pretending integration works.
+
+---
+
+# 46. PHASE 1 — BUILD THIS FIRST
+
+Do NOT try to implement the entire product in one pass.
+
+Start with Phase 1.
+
+Phase 1 must contain:
+
+1. Create the .NET 8 solution.
+
+2. Create clean project structure.
+
+3. Create the main domain models.
+
+4. Create ReportDefinition.
+
+5. Create dynamic field/filter models.
+
+6. Create repository context abstraction.
+
+7. Create authentication abstraction.
+
+8. Create Laserfiche Repository Provider abstraction.
+
+9. Create Audit Provider abstraction.
+
+10. Create AI Provider abstraction.
+
+11. Create Mock Authentication.
+
+12. Create Mock Repository Context.
+
+13. Create Mock Laserfiche Repository Provider.
+
+14. Create Mock Audit Provider.
+
+15. Create Mock AI Provider.
+
+16. Create realistic mock repositories.
+
+17. Create realistic templates.
+
+18. Create realistic metadata.
+
+19. Create realistic documents.
+
+20. Create Report Studio page.
+
+21. Create Manual Report Builder.
+
+22. Create dynamic filters.
+
+23. Create Report Engine.
+
+24. Create basic Analytics Engine.
+
+25. Create professional Report Viewer.
+
+26. Create collapsible AI Analyst panel.
+
+27. Create Evidence viewer.
+
+28. Create "Open in Laserfiche" abstraction.
+
+29. Create My Reports page.
+
+30. Create Report Templates page.
+
+31. Create Settings/Data Sources page.
+
+32. Make the complete mock workflow functional.
+
+The complete Phase 1 workflow MUST work:
+
+```text
+Open AI Report Studio
+        ↓
+Current Repository resolved
+        ↓
+Select Template
+        ↓
+Fields dynamically loaded
+        ↓
+Select Fields
+        ↓
+Add Filters
+        ↓
+Add Grouping
+        ↓
+Add Sorting
+        ↓
+Generate
+        ↓
+Report Engine
+        ↓
+Analytics
+        ↓
+Professional Report Viewer
+        ↓
+AI Analyst
+        ↓
+View Evidence
+```
+
+---
+
+# 47. DO NOT IMPLEMENT REAL LASERFICHE SSO YET
+
+For Phase 1:
+
+Create the architecture.
+
+Create Mock authentication.
+
+Create repository context simulation.
+
+Do NOT fake production SSO.
+
+After Phase 1 is complete, ask me for information about the real Laserfiche environment required to implement SSO correctly.
+
+---
+
+# 48. DO NOT IMPLEMENT REAL LASERFICHE API UNTIL VERIFIED
+
+Create the provider interfaces.
+
+Create Mock providers.
+
+Before implementing RealLaserficheRepositoryProvider:
+
+Request or verify:
+
+* Repository API base URL
+* API version
+* Available repositories
+* Authentication configuration
+* Laserfiche Web Client URL
+* Required API behavior
+
+Never invent these.
+
+---
+
+# 49. CODE QUALITY REQUIREMENTS
+
+Write maintainable production-quality code.
+
+Use:
+
+* Dependency Injection
+* Async/await
+* CancellationToken where appropriate
+* Strongly typed configuration
+* Interfaces at integration boundaries
+* Validation
+* Clear naming
+* Nullable reference types
+* Structured logging
+* Centralized error handling
+
+Avoid:
+
+* God classes
+* Giant controllers
+* Static global state
+* Duplicate business logic
+* Business logic inside views
+* Hard-coded data throughout UI
+* Massive JavaScript files
+* Arbitrary magic strings
+* Fake integration code
+
+---
+
+# 50. TESTING
+
+Create tests for important business logic.
+
+At minimum test:
+
+* ReportDefinition validation
+* Filter validation
+* Field type/operator compatibility
+* Analytics calculations
+* Repository context handling
+* Authorization boundaries
+* AI ReportDefinition validation
+
+Do not require real Laserfiche for unit tests.
+
+---
+
+# 51. README
+
+Create a professional README explaining:
+
+* What the application does
+* Architecture
+* Technology stack
+* Project structure
+* How to run locally
+* Mock mode
+* Configuration
+* Security model
+* Laserfiche integration strategy
+* Audit integration strategy
+* AI architecture
+* How Phase 1 works
+* What is required for Phase 2
+* IIS deployment considerations
+* Self-contained deployment strategy
+
+---
+
+# 52. DEFINITION OF DONE FOR PHASE 1
+
+Phase 1 is complete only when:
+
+* Project builds successfully on .NET 8.
+* Application starts successfully.
+* No .NET 9 or .NET 10 dependency exists.
+* Mock repository works.
+* Multiple mock repositories work.
+* Switching mock repository changes available data.
+* Templates are dynamically loaded.
+* Fields are dynamically loaded.
+* Manual report creation works.
+* Filters work.
+* Sorting works.
+* Grouping works.
+* Analytics calculations work.
+* Report Viewer works.
+* AI panel works using Mock AI.
+* Evidence can be viewed.
+* No direct Laserfiche database integration exists.
+* No Laserfiche write functionality exists.
+* Real integrations are isolated behind interfaces.
+* Application is ready for real Laserfiche integration in Phase 2.
+
+---
+
+# 53. BEFORE YOU START CODING
+
+Before implementing Phase 1, first respond with:
+
+1. Your understanding of the product.
+
+2. Proposed architecture.
+
+3. Exact .NET projects you will create.
+
+4. Frontend technology choice and why.
+
+5. Domain model design.
+
+6. ReportDefinition design.
+
+7. Mock Laserfiche architecture.
+
+8. Repository Context design.
+
+9. Authentication/SSO abstraction.
+
+10. AI architecture.
+
+11. Security boundaries.
+
+12. Phase 1 implementation sequence.
+
+13. Any risks you see.
+
+14. Any assumptions you are making.
+
+15. Anything that would accidentally create a dependency on Laserfiche SQL and how you will avoid it.
+
+Do NOT begin by generating random pages.
+
+Do NOT begin by creating a dashboard.
+
+Do NOT implement fake Laserfiche endpoints.
+
+Think through the architecture first.
+
+After presenting the plan, proceed with Phase 1 implementation unless there is a genuinely blocking ambiguity.
+
+---
+
+# FINAL PRODUCT PRINCIPLE
+
+Always remember this architecture:
+
+```text
+                  LASERFICHE WEB
+                        |
+                 Login Once
+                        |
+                        v
+               Current User Context
+                        +
+              Current Repository Context
+                        |
+                        v
+              AI REPORT STUDIO
+                        |
+          +-------------+-------------+
+          |                           |
+          v                           v
+ Repository API V2                Audit Data
+    READ ONLY                     READ ONLY
+          |                           |
+          +-------------+-------------+
+                        |
+                        v
+                 REPORT ENGINE
+                        |
+                        v
+               ANALYTICS ENGINE
+                        |
+                        v
+                  AI ENGINE
+                        |
+            +-----------+-----------+
+            |           |           |
+            v           v           v
+          Report     Evidence     Summary
+            |
+            v
+       PDF / Excel / Word
+```
+
+The application must NEVER become:
+
+```text
+AI
+ |
+ v
+Laserfiche Database
+```
+
+The application must NEVER bypass Laserfiche authorization.
+
+The application must NEVER modify Laserfiche.
+
+The application must NEVER allow the AI to execute arbitrary operations against Laserfiche.
+
+The goal is:
+
+**Safe, read-only, evidence-based AI reporting for Laserfiche.**
+
+Start with the architecture review and then implement Phase 1 professionally.

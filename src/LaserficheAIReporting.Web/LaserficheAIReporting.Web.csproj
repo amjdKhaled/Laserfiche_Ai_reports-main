@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>LaserficheAIReporting.Web</RootNamespace>
+    <UserSecretsId>LaserficheAIReporting-Web</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\LaserficheAIReporting.AI\LaserficheAIReporting.AI.csproj" />
+    <ProjectReference Include="..\LaserficheAIReporting.Application\LaserficheAIReporting.Application.csproj" />
+    <ProjectReference Include="..\LaserficheAIReporting.Domain\LaserficheAIReporting.Domain.csproj" />
+    <ProjectReference Include="..\LaserficheAIReporting.Infrastructure\LaserficheAIReporting.Infrastructure.csproj" />
+    <ProjectReference Include="..\LaserficheAIReporting.Laserfiche\LaserficheAIReporting.Laserfiche.csproj" />
+    <ProjectReference Include="..\LaserficheAIReporting.Reporting\LaserficheAIReporting.Reporting.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Razor.RuntimeCompilation" Version="8.0.8" Condition="'$(Configuration)' == 'Debug'" />
+  </ItemGroup>
+</Project>
